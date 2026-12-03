@@ -85,6 +85,7 @@ textarea{width:100%;min-height:330px;font:14px/1.5 ui-monospace,SFMono-Regular,M
 .tape{font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute);margin-top:12px;line-height:1.7}
 .scroll{overflow-x:auto}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
+.note a{color:var(--ink);text-underline-offset:3px}
 @media(max-width:900px){.main,.two,.ed{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,max-content)}}
 @media(max-width:600px){.fig{min-height:300px}.row{grid-template-columns:20px minmax(0,1fr) 5.6em 3.8em;font-size:14px}.row .vol{display:none}.sep{display:none}input[type=range]{width:90px}}
 .advice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;margin-top:22px;padding-bottom:6px}
@@ -127,6 +128,7 @@ button:disabled{opacity:.5;cursor:wait}
     <div>
       <h1>Exchange bot arena</h1>
       <p class="sub">A working stock exchange with a real order book. Eleven bots trade one stock, and one of them is yours to design, test and tune like a quant. Only the hedge fund knows what the stock is really worth.</p>
+      <p class="note" style="margin-top:8px"><a href="https://github.com/geodcksn/exchange-bot-arena#readme">About this project and source code on GitHub</a></p>
     </div>
     <div class="figs">
       <div><b id="fPx">$100.00</b><span>Last trade</span></div>
@@ -238,6 +240,7 @@ button:disabled{opacity:.5;cursor:wait}
       <div id="btOut"><p class="note">Results appear here. Start with Test my bot.</p></div>
     </div>
   </div>
+  <p class="note" style="margin-top:28px;border-top:1px solid var(--rule);padding-top:14px">Exchange Bot Arena · <a href="https://github.com/geodcksn/exchange-bot-arena#readme">Read me and source code on GitHub</a></p>
 </div></div>
 <div id="probe" hidden><i data-k="ink" style="color:var(--ink)"></i><i data-k="mute" style="color:var(--mute)"></i><i data-k="rule" style="color:var(--rule)"></i><i data-k="bg" style="color:var(--bg)"></i><i data-k="bid" style="color:var(--bid)"></i><i data-k="ask" style="color:var(--ask)"></i><i data-k="--you" style="color:var(--you)"></i><i data-k="--c1" style="color:var(--c1)"></i><i data-k="--c2" style="color:var(--c2)"></i><i data-k="--c3" style="color:var(--c3)"></i><i data-k="--c4" style="color:var(--c4)"></i><i data-k="--c5" style="color:var(--c5)"></i><i data-k="--c6" style="color:var(--c6)"></i><i data-k="--c7" style="color:var(--c7)"></i><i data-k="--c8" style="color:var(--c8)"></i><i data-k="--c9" style="color:var(--c9)"></i><i data-k="--c10" style="color:var(--c10)"></i></div>
 
