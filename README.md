@@ -2,7 +2,9 @@
 
 A stock-exchange simulator in your browser. Design a trading bot, set it loose against 10 rival bots in a live market with a real order book, and test whether your strategy has a real edge or just got lucky.
 
-**Play it:** open `index.html` in any browser, or use the GitHub Pages link in this repo's About section. Nothing to install.
+### ▶ [Play it here](https://geodcksn.github.io/exchange-bot-arena/)
+
+Runs in any browser, on laptop or phone. Nothing to install.
 
 ## What's inside
 
