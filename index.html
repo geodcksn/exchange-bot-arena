@@ -1,0 +1,866 @@
+<title>Exchange Bot Arena</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a trading desk tool, dense and exact
+   IDEA an exchange's own screen: the order book ladder beside the tape, bids in prussian, asks in carmine
+   PICTURE the live price chart with the bid/ask lines and the hidden true value, next to the ladder
+   COLOUR white ground, ink #10131a, prussian #0b4f8a bids, carmine #c1121f asks; night #0f1217
+   TYPE Literata 600 display + Literata text, system mono for code
+   LAYOUT laptop: title+figures row, chart 2/3 + ladder 1/3, controls, advice, leaderboard + P&L, quant desk; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e9ebef);--mute:light-dark(#5b616e,#9aa1ad);--rule:light-dark(#e2e4e8,#272c35);--panel:light-dark(#f5f6f8,#161a21);--bid:light-dark(#0b4f8a,#64a8ea);--ask:light-dark(#c1121f,#ff6b74);--you:light-dark(#10131a,#ffffff);--c1:light-dark(#2f8f83,#5cc2b4);--c2:light-dark(#7b55b8,#ab8ae0);--c3:light-dark(#b07a12,#e0a93a);--c4:light-dark(#5a7f2c,#94c25c);--c5:light-dark(#8a909b,#7c838f);--c6:light-dark(#b0306f,#e57bb0);--c7:light-dark(#7a4a2a,#c9946a);--c8:light-dark(#d9600f,#ff9a52);--c9:light-dark(#4b5bb5,#8f9cf0);--c10:light-dark(#1d8f4e,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-weight:600;font-size:22px;letter-spacing:-.01em;margin:0 0 4px}
+p{margin:0}
+.sub{color:var(--mute);max-width:60ch}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px;margin-bottom:18px}
+.figs{display:grid;grid-template-columns:repeat(4,max-content);gap:4px 28px}
+.figs b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
+.figs span{font-size:13px;color:var(--mute)}
+.main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+.fig{position:relative;min-height:380px}
+.main>div:first-child{display:flex;flex-direction:column}
+.main>div:first-child>.fig{flex:1}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.startOv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;padding:14px 26px;min-height:52px;box-shadow:0 0 0 8px color-mix(in srgb,var(--bg) 80%,transparent)}
+.startOv:active{transform:translate(-50%,-49%)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.legend i{display:inline-block;width:16px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.ladder{border-top:1px solid var(--ink);font-variant-numeric:tabular-nums;font-size:14px}
+.ladder .hd,.lv{display:grid;grid-template-columns:4.2em 3.4em minmax(0,1fr);gap:8px;align-items:center;padding:2px 0}
+.ladder .hd{font-size:13px;color:var(--mute);border-bottom:1px solid var(--rule);padding:6px 0}
+.lv{height:22px}
+.lv .bar{height:14px;border-radius:1px}
+.lv.a .p{color:var(--ask)}.lv.a .bar{background:color-mix(in srgb,var(--ask) 28%,transparent)}
+.lv.b .p{color:var(--bid)}.lv.b .bar{background:color-mix(in srgb,var(--bid) 28%,transparent)}
+.lv .mine{box-shadow:inset 0 0 0 2px var(--you)}
+.spr{border-block:1px solid var(--rule);padding:5px 0;font-size:13px;color:var(--mute);text-align:center;margin:3px 0}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;border-block:1px solid var(--rule);padding:12px 0;margin-top:18px}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mute)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--bid);outline-offset:2px}
+button:active{transform:translateY(1px)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{accent-color:var(--ink);width:110px}
+.sep{width:1px;height:28px;background:var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:24px}
+.lb{border-top:1px solid var(--ink);margin-top:10px}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) 6.2em 4.4em 5em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.row.hd{font-size:13px;color:var(--mute);padding:6px 0}
+.row .n{font-weight:600;line-height:1.2}
+.row .d{font-size:13px;color:var(--mute);line-height:1.3}
+.row .v{text-align:right;white-space:nowrap}
+.row input{width:18px;height:18px;accent-color:var(--ink);margin:0}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.pos{color:var(--bid)}.neg{color:var(--ask)}
+.fig.s{min-height:300px;margin-top:10px}
+.ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:8px}
+textarea{width:100%;min-height:330px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:14px;resize:vertical;tab-size:2}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.say{margin:12px 0 4px;max-width:60ch}
+.knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:4px 24px;margin-top:10px}
+.knob{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.knob b{font-variant-numeric:tabular-nums}
+.knob input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--ink);height:28px}
+.knob.sw2{display:flex;gap:10px}.knob.sw2 input{width:20px;height:20px;accent-color:var(--ink)}
+.codebox{margin-top:14px}.codebox summary{cursor:pointer;font-size:15px;color:var(--mute);padding:6px 0}
+.codebox textarea{min-height:200px;margin:8px 0}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 10px}
+#status{font-size:14px}
+.api{font-size:14px;border-collapse:collapse;width:100%}
+.api td{padding:5px 8px 5px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.api code,.try code{font:13px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.try{margin:14px 0 0;padding-left:20px;font-size:15px}
+.try li{margin-bottom:6px}
+.tape{font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute);margin-top:12px;line-height:1.7}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:900px){.main,.two,.ed{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,max-content)}}
+@media(max-width:600px){.fig{min-height:300px}.row{grid-template-columns:20px minmax(0,1fr) 5.6em 3.8em;font-size:14px}.row .vol{display:none}.sep{display:none}input[type=range]{width:90px}}
+.advice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;margin-top:22px;padding-bottom:6px}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px;margin-top:10px}
+.chip{border-top:2px solid var(--ink);padding-top:6px;line-height:1.3}
+.chip span{display:block;font-size:13px;color:var(--mute)}
+.chip b{display:block;font-size:18px;font-weight:600;margin:2px 0}
+.adv{margin:10px 0 0;padding-left:20px}
+.adv li{margin-bottom:8px;max-width:72ch}
+h3{font-size:18px;font-weight:600;margin:22px 0 6px}
+.grp{margin-top:10px}.grp>span{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.grp .seg{margin-top:0}
+.seg button{padding:8px 12px;min-height:40px;font-size:14px}
+.inl{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.prog{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin:8px 0}
+.prog div{height:100%;width:0;background:var(--ink);transition:width .1s}
+button:disabled{opacity:.5;cursor:wait}
+.vd{margin:12px 0 8px;font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px 18px;margin:12px 0}
+.tiles div{border-top:1px solid var(--ink);padding-top:6px}
+.tiles b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tiles span{font-size:13px;color:var(--mute);line-height:1.3;display:block}
+.strip{position:relative;height:56px;border-bottom:1px solid var(--rule);margin-top:6px}
+.strip b{position:absolute;top:10px;width:12px;height:12px;margin-left:-6px;border-radius:50%;opacity:.75}
+.strip b.up{background:var(--bid)}.strip b.dn{background:var(--ask)}
+.strip .zero{position:absolute;top:0;bottom:16px;border-left:1px dashed var(--mute)}
+.strip span{position:absolute;bottom:0;font-size:13px;color:var(--mute)}
+.cmp{margin-top:10px;border-top:1px solid var(--ink)}
+.cr{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 4.6em 7.2em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums;font-size:14px}
+.cr b{text-align:right;white-space:nowrap}.cr span{color:var(--mute);font-size:13px;white-space:nowrap;text-align:right}
+.cb{height:12px}.cb i{display:block;height:100%}.cb i.up{background:var(--bid)}.cb i.dn{background:var(--ask)}
+.lk{background:none;border:0;padding:4px 0;min-height:32px;text-align:left;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;font-size:14px}
+.row.me .n{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:900px){.advice{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cr{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.2em}.cr span{display:none}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Exchange bot arena</h1>
+      <p class="sub">A working stock exchange with a real order book. Eleven bots trade one stock, and one of them is yours to design, test and tune like a quant. Only the hedge fund knows what the stock is really worth.</p>
+    </div>
+    <div class="figs">
+      <div><b id="fPx">$100.00</b><span>Last trade</span></div>
+      <div><b id="fSp">–</b><span>Spread</span></div>
+      <div><b id="fYou">$0</b><span>Your bot's profit</span></div>
+      <div><b id="fT">0</b><span>Steps traded</span></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div>
+      <div class="legend"><span><i style="border-color:var(--ink)"></i>Last trade</span><span><i style="border-color:var(--bid)"></i>Best bid (highest buy)</span><span><i style="border-color:var(--ask)"></i>Best ask (lowest sell)</span><span><i style="border-top-style:dashed;border-color:var(--mute)"></i>True value</span><span>▲▼ your bot's trades</span></div>
+      <div class="fig" id="pxBox"><canvas id="pxC"></canvas><button class="pri startOv" id="startOv">▶ Start the market</button></div>
+    </div>
+    <div>
+      <h2>Order book</h2>
+      <p class="note" style="margin:0 0 8px">Every order waiting to trade. Outlined levels hold your bot's orders.</p>
+      <div class="ladder">
+        <div class="hd"><span>Price</span><span>Shares</span><span></span></div>
+        <div id="asks"></div>
+        <div class="spr" id="sprRow">spread</div>
+        <div id="bids"></div>
+      </div>
+      <div class="tape" id="tape"></div>
+    </div>
+  </div>
+
+  <div class="ctrl">
+    <button class="pri" id="play">Start</button>
+    <button id="stepB">Step</button>
+    <button id="resetB">Reset</button>
+    <label>Speed <input type="range" id="speed" min="1" max="40" value="2"></label>
+    <label>Volatility <input type="range" id="volS" min="0.2" max="4" step="0.1" value="1"></label>
+    <label><input type="checkbox" id="newsOn" checked style="width:18px;height:18px;accent-color:var(--ink)"> Random news</label>
+    <span class="sep"></span>
+    <button id="good">Good news +2%</button>
+    <button id="bad">Bad news −2%</button>
+    <button id="panic">Panic selling</button>
+  </div>
+
+  <div class="advice">
+    <div>
+      <h2>Market right now</h2>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div>
+      <h2>Live advice for your bot</h2>
+      <ul class="adv" id="adv"></ul>
+      <div class="bar2"><button class="pri" id="takeAdv" hidden></button><span class="note" style="margin:0">Rules of thumb that traders use, read from the last few hundred steps. Not guarantees, so test them in the lab below.</span></div>
+    </div>
+  </div>
+
+  <div class="two">
+    <div>
+      <h2>Who's making money</h2>
+      <p class="note" style="margin:0">Profit counts trades, fees and shares still held at today's price. Untick a bot to remove it from the market.</p>
+      <div class="lb" id="lb"></div>
+      <p class="note">Fees work like a real US exchange: an order that trades immediately pays 0.3¢ a share; an order that waits in the book and gets hit earns a 0.2¢ rebate.</p>
+    </div>
+    <div>
+      <h2>Profit over time</h2>
+      <div class="fig s" id="plBox"><canvas id="plC"></canvas></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="band" style="background:var(--panel);border-top:1px solid var(--rule)"><div class="wrap">
+  <h2 style="font-size:clamp(26px,3vw,34px)">Your quant desk</h2>
+  <p class="sub">Build a strategy, add risk rules, then prove it works on markets it has never seen. Everything changes your live bot straight away. No coding needed.</p>
+  <div class="ed">
+    <div>
+      <h3>1. Strategy</h3>
+      <div id="styles"></div>
+      <p id="say" class="say"></p>
+      <div id="knobs" class="knobs"></div>
+      <h3>2. Risk rules <span class="note" style="margin:0">wrap around any strategy</span></h3>
+      <div id="risk" class="knobs"></div>
+      <div class="bar2"><button id="fresh">Restart my bot from zero</button><span id="status"></span></div>
+      <details class="codebox"><summary>See the code your settings make</summary>
+        <p class="note">The real program your bot runs each step. Coders can edit it and press Run.</p>
+        <textarea id="code" spellcheck="false" aria-label="Your bot's code"></textarea>
+        <button class="pri" id="run">Run my code</button>
+        <div class="scroll"><table class="api"><tbody>
+          <tr><td><code>m.bid</code> <code>m.ask</code> <code>m.mid</code> <code>m.last</code> <code>m.spread</code></td><td>Prices right now ($)</td></tr>
+          <tr><td><code>m.avg(n)</code> <code>m.std(n)</code> <code>m.high(n)</code> <code>m.low(n)</code></td><td>Average, wobble, highest and lowest of the last n trade prices (high and low skip the newest)</td></tr>
+          <tr><td><code>m.vol</code></td><td>How much the price is moving per step ($)</td></tr>
+          <tr><td><code>m.imb</code></td><td>Order-book tilt, −1 (all sellers) to +1 (all buyers)</td></tr>
+          <tr><td><code>m.flow(n)</code></td><td>Shares bought minus sold at market over n steps</td></tr>
+          <tr><td><code>m.position</code> <code>m.pnl</code> <code>m.t</code> <code>m.mem</code></td><td>Your shares (limit ±500), profit, step, a notebook that persists</td></tr>
+          <tr><td><code>m.buy(n)</code> <code>m.buy(n, price)</code></td><td>Market order now, or a limit order that waits (max 50); <code>m.sell</code> the same</td></tr>
+          <tr><td><code>m.cancelAll()</code></td><td>Pull all your waiting orders</td></tr>
+        </tbody></table></div>
+      </details>
+    </div>
+    <div>
+      <h3>3. Backtest lab</h3>
+      <p class="say" style="margin-top:0">One good run can be luck. Quants test on many fresh markets with the same bots and settings you have now.</p>
+      <div class="bar2">
+        <button class="pri" id="btTest">Test my bot</button>
+        <label class="inl">on <select id="btN"><option>10</option><option selected>20</option><option>40</option></select> markets</label>
+        <label class="inl">of <select id="btSteps"><option value="2000">2,000</option><option value="4000" selected>4,000</option><option value="8000">8,000</option></select> steps</label>
+      </div>
+      <div class="bar2">
+        <button id="btAll">Compare every strategy</button>
+        <button id="btOpt">Optimise a setting</button>
+        <select id="optK" aria-label="Setting to optimise"></select>
+      </div>
+      <div class="prog" id="prog" hidden><div id="progBar"></div></div>
+      <div id="btOut"><p class="note">Results appear here. Start with Test my bot.</p></div>
+    </div>
+  </div>
+</div></div>
+<div id="probe" hidden><i data-k="ink" style="color:var(--ink)"></i><i data-k="mute" style="color:var(--mute)"></i><i data-k="rule" style="color:var(--rule)"></i><i data-k="bg" style="color:var(--bg)"></i><i data-k="bid" style="color:var(--bid)"></i><i data-k="ask" style="color:var(--ask)"></i><i data-k="--you" style="color:var(--you)"></i><i data-k="--c1" style="color:var(--c1)"></i><i data-k="--c2" style="color:var(--c2)"></i><i data-k="--c3" style="color:var(--c3)"></i><i data-k="--c4" style="color:var(--c4)"></i><i data-k="--c5" style="color:var(--c5)"></i><i data-k="--c6" style="color:var(--c6)"></i><i data-k="--c7" style="color:var(--c7)"></i><i data-k="--c8" style="color:var(--c8)"></i><i data-k="--c9" style="color:var(--c9)"></i><i data-k="--c10" style="color:var(--c10)"></i></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let seed = 7;
+function rnd() { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+function gauss() { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); }
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const TAKER = 0.003, MAKER = 0.002, LIMIT = 500, WIN = 600;
+
+const AG = [
+  { id: 'you', name: 'Your bot', sh: 'You', desc: 'Runs the strategy on your quant desk.', col: '--you' },
+  { id: 'mm', name: 'Market maker', sh: 'Market maker', desc: 'Always offers to buy a little below and sell a little above. Earns the gap.', col: '--c1' },
+  { id: 'hf', name: 'Hedge fund', sh: 'Hedge fund', desc: 'Knows the true value and trades whenever the price is wrong.', col: '--c2' },
+  { id: 'hft', name: 'High-speed trader', sh: 'HFT', desc: 'Jumps one cent in front of everyone else\'s orders, dumps stock fast.', col: '--c6' },
+  { id: 'wh', name: 'Pension fund', sh: 'Pension', desc: 'Now and then must buy or sell thousands of shares, bit by bit.', col: '--c7' },
+  { id: 'nw', name: 'News trader', sh: 'News', desc: 'Reads headlines first and piles in for a minute after news.', col: '--c10' },
+  { id: 'tr', name: 'Trend follower', sh: 'Trend', desc: 'Buys while the price is rising, sells while it is falling.', col: '--c3' },
+  { id: 'mr', name: 'Bargain hunter', sh: 'Bargain', desc: 'Waits with limit orders to buy dips and sell spikes.', col: '--c4' },
+  { id: 'sl', name: 'Stop-loss crowd', sh: 'Stop-loss', desc: 'Sells in a rush when the price falls 30¢ from its high, buys back later.', col: '--c8' },
+  { id: 'sp', name: 'Spoofer', sh: 'Spoofer', desc: 'Posts big fake orders to trick others, then cancels. Illegal in real markets.', col: '--c9' },
+  { id: 'rt', name: 'Retail crowd', sh: 'Retail', desc: 'Thousands of people trading at random, nudged by the order book.', col: '--c5' },
+];
+const on = Object.fromEntries(AG.map(a => [a.id, true]));
+const P = { vol: 1, speed: 2, news: true };
+let S, LIVE;
+
+function fresh(sd) {
+  seed = sd;
+  return { t: 0, V: 10000, bids: [], asks: [], oid: 1, last: 10000, f: 10000, s: 10000, slow: 10000, ema: 10000, panic: 0,
+    pd: [], hist: [], pl: [], tape: [], marks: [], fl: [], cf: 0, whale: { side: 0, left: 0 }, news: { t: -9999, dir: 0 },
+    spoof: null, slc: 0, sls: 0, R: { open: 0, peak: 0, cool: 0, dead: false, flat: false }, mem: {}, fn: null,
+    A: Object.fromEntries(AG.map(a => [a.id, { ...a, pos: 0, cash: 0, vol: 0 }])) };
+}
+const bb = () => S.bids[0]?.price, ba = () => S.asks[0]?.price;
+const mid = () => (bb() && ba()) ? (bb() + ba()) / 2 : S.last;
+
+function insert(o) {
+  const b = o.side === 'buy' ? S.bids : S.asks; let i = b.length;
+  if (o.side === 'buy') while (i > 0 && b[i - 1].price < o.price) i--;
+  else while (i > 0 && b[i - 1].price > o.price) i--;
+  b.splice(i, 0, o);
+}
+function fill(taker, maker, side, q, px) {
+  const a = S.A[taker], b = S.A[maker], sg = side === 'buy' ? 1 : -1, p = px / 100;
+  a.pos += sg * q; a.cash -= sg * q * p + q * TAKER; a.vol += q;
+  b.pos -= sg * q; b.cash += sg * q * p + q * MAKER; b.vol += q;
+  S.last = px; S.cf += sg * q;
+  if (S === LIVE) { S.tape.unshift({ px, q, side, taker, maker }); if (S.tape.length > 8) S.tape.pop(); }
+  if (taker === 'you' || maker === 'you') S.marks.push({ t: S.t, px, buy: (taker === 'you') === (side === 'buy') });
+}
+function submit(owner, side, qty, price) {
+  qty = Math.max(0, Math.floor(qty)); if (!qty) return;
+  if (price != null) { price = Math.round(price); if (!(price >= 1)) return; }
+  const opp = side === 'buy' ? S.asks : S.bids;
+  while (qty > 0 && opp.length) {
+    const top = opp[0];
+    if (price != null && (side === 'buy' ? top.price > price : top.price < price)) break;
+    if (top.owner === owner) { opp.shift(); continue; }
+    const q = Math.min(qty, top.qty);
+    fill(owner, top.owner, side, q, top.price);
+    top.qty -= q; qty -= q; if (!top.qty) opp.shift();
+  }
+  if (qty > 0 && price != null) insert({ id: S.oid++, owner, side, qty, price, t: S.t });
+}
+function cancelAll(o) { S.bids = S.bids.filter(x => x.owner !== o); S.asks = S.asks.filter(x => x.owner !== o); }
+function dropOld(o, age) { const lim = S.t - age; S.bids = S.bids.filter(x => x.owner !== o || x.t > lim); S.asks = S.asks.filter(x => x.owner !== o || x.t > lim); }
+const pnl = a => a.cash + a.pos * mid() / 100;
+function imbalance() {
+  let B = 0, A = 0;
+  for (let i = 0, lv = 0, p = null; i < S.bids.length && lv <= 5; i++) { if (S.bids[i].price !== p) { lv++; p = S.bids[i].price; } if (lv <= 5) B += S.bids[i].qty; }
+  for (let i = 0, lv = 0, p = null; i < S.asks.length && lv <= 5; i++) { if (S.asks[i].price !== p) { lv++; p = S.asks[i].price; } if (lv <= 5) A += S.asks[i].qty; }
+  return B + A ? (B - A) / (B + A) : 0;
+}
+const hmid = d => d.b && d.a ? (d.b + d.a) / 2 : d.l;
+function realVol() {          // cents per step, from 10-step changes of the middle price
+  const h = S.hist, n = h.length; if (n < 60) return P.vol;
+  let s = 0, s2 = 0, k = 0;
+  for (let i = Math.max(10, n - 300); i < n; i += 5) { const d = hmid(h[i]) - hmid(h[i - 10]); s += d; s2 += d * d; k++; }
+  return Math.sqrt(Math.max(0, s2 / k - (s / k) ** 2) / 10);
+}
+const sumLast = (arr, n) => { let s = 0; for (let i = Math.max(0, arr.length - n); i < arr.length; i++) s += arr[i]; return s; };
+function hiLo(n, f) { const pd = S.pd, e = pd.length - 1, st = Math.max(0, e - n); if (e <= st) return S.last / 100; let v = pd[st]; for (let i = st + 1; i < e; i++) v = f(v, pd[i]); return v; }
+function news(pct) { S.V *= 1 + pct; S.news = { t: S.t, dir: Math.sign(pct) }; }
+
+const BOT = {
+  mm() {
+    const a = S.A.mm; cancelAll('mm');
+    const b = bb(), k = ba();
+    let c = (b && k && k - b < 30) ? (b + k) / 2 : S.ema;
+    c -= a.pos * 0.05;
+    const h = Math.max(2, Math.round(1.5 + P.vol * 1.5));
+    if (a.pos < 300) submit('mm', 'buy', 10, Math.floor(c - h));
+    if (a.pos > -300) submit('mm', 'sell', 10, Math.ceil(c + h));
+  },
+  hf() {
+    if (rnd() > 0.35) return;
+    const a = S.A.hf, sig = S.V + gauss() * 4, b = bb(), k = ba();
+    if (k && sig > k + 3 && a.pos < 300) submit('hf', 'buy', ri(3, 10), null);
+    else if (b && sig < b - 3 && a.pos > -300) submit('hf', 'sell', ri(3, 10), null);
+    else if (Math.abs(sig - mid()) < 2 && a.pos) submit('hf', a.pos > 0 ? 'sell' : 'buy', Math.min(5, Math.abs(a.pos)), null);
+  },
+  hft() {
+    const a = S.A.hft; cancelAll('hft');
+    const b = bb(), k = ba(); if (!b || !k) return;
+    if (Math.abs(a.pos) > 60) { submit('hft', a.pos > 0 ? 'sell' : 'buy', Math.min(10, Math.abs(a.pos) - 40), null); return; }
+    if (k - b >= 3) { if (a.pos < 60) submit('hft', 'buy', 5, b + 1); if (a.pos > -60) submit('hft', 'sell', 5, k - 1); }
+  },
+  wh() {
+    const w = S.whale, a = S.A.wh;
+    if (!w.left) {
+      if (rnd() < 1 / 2500) { w.side = rnd() < 0.5 ? 1 : -1; w.left = ri(300, 800); }
+      else if (a.pos && rnd() < 0.12) submit('wh', a.pos > 0 ? 'sell' : 'buy', Math.min(4, Math.abs(a.pos)), null);
+      return;
+    }
+    if (rnd() < 0.3) { const q = Math.min(w.left, ri(2, 5)); submit('wh', w.side > 0 ? 'buy' : 'sell', q, null); w.left -= q; }
+  },
+  nw() {
+    const a = S.A.nw, n = S.news, age = S.t - n.t;
+    if (age >= 2 && age < 80) {
+      if (rnd() < 0.6 && (S.V - mid()) * n.dir > 5 && a.pos * n.dir < 300) submit('nw', n.dir > 0 ? 'buy' : 'sell', 15, null);
+    } else if (a.pos && rnd() < 0.3) submit('nw', a.pos > 0 ? 'sell' : 'buy', Math.min(6, Math.abs(a.pos)), null);
+  },
+  tr() {
+    if (rnd() > 0.3) return;
+    const a = S.A.tr, tgt = S.f > S.s + 2 ? 100 : S.f < S.s - 2 ? -100 : 0, d = tgt - a.pos;
+    if (d > 0) submit('tr', 'buy', Math.min(d, 4), null); else if (d < 0) submit('tr', 'sell', Math.min(-d, 4), null);
+  },
+  mr() {
+    if (S.t % 5) return;
+    cancelAll('mr');
+    const a = S.A.mr, dev = S.last - S.slow, b = bb(), k = ba();
+    if (dev < -10 && a.pos < 200 && b) submit('mr', 'buy', 10, b);
+    else if (dev > 10 && a.pos > -200 && k) submit('mr', 'sell', 10, k);
+    else if (Math.abs(dev) < 3 && a.pos > 0 && k) submit('mr', 'sell', Math.min(10, a.pos), k);
+    else if (Math.abs(dev) < 3 && a.pos < 0 && b) submit('mr', 'buy', Math.min(10, -a.pos), b);
+  },
+  sl() {
+    const a = S.A.sl;
+    if (S.sls > 0) { submit('sl', 'sell', 15, null); S.sls--; return; }
+    if (S.slc > 0) { S.slc--; return; }
+    if (S.pd.length > 100 && S.last < hiLo(300, Math.max) * 100 - 30) { S.sls = 8; S.slc = 500; return; }
+    if (a.pos < 0 && S.last > S.slow && rnd() < 0.3) submit('sl', 'buy', 2, null);
+  },
+  sp() {
+    const a = S.A.sp, z = S.spoof;
+    if (z && S.t - z.t >= 12) { S.bids = S.bids.filter(o => o.id !== z.id); S.asks = S.asks.filter(o => o.id !== z.id); S.spoof = null; }
+    if (!S.spoof && rnd() < 0.02) {
+      const b = bb(), k = ba(); if (!b || !k) return;
+      const dir = rnd() < 0.5 ? 1 : -1, id = S.oid;
+      submit('sp', dir > 0 ? 'buy' : 'sell', 250, dir > 0 ? b - 2 : k + 2);
+      S.spoof = { id, t: S.t };
+      submit('sp', dir > 0 ? 'sell' : 'buy', 20, dir > 0 ? k + 1 : b - 1);
+    }
+    if (!S.spoof) { dropOld('sp', 30); if (a.pos && rnd() < 0.2) submit('sp', a.pos > 0 ? 'sell' : 'buy', Math.min(10, Math.abs(a.pos)), null); }
+  },
+  rt() {
+    const m = mid(), lean = 0.5 + 0.3 * Math.tanh((S.V - m) / 40) + 0.15 * imbalance();
+    if (S.panic > 0) { submit('rt', 'sell', 20, null); S.panic--; }
+    if (rnd() < 0.45) submit('rt', rnd() < lean ? 'buy' : 'sell', ri(1, 8), null);
+    for (let k = 0; k < 2; k++) {
+      const side = rnd() < 0.5 ? 'buy' : 'sell', off = ri(1, 40);
+      submit('rt', side, ri(1, 10), side === 'buy' ? Math.floor(m - off) : Math.ceil(m + off));
+    }
+    if (S.t % 10 === 0) dropOld('rt', 150);
+  },
+  you() {
+    const F = S.fn; if (!F) return;
+    const a = S.A.you, R = F.risk, st = S.R, p = pnl(a);
+    const flatten = () => { cancelAll('you'); if (a.pos) submit('you', a.pos > 0 ? 'sell' : 'buy', Math.min(50, Math.abs(a.pos)), null); };
+    st.peak = Math.max(st.peak, p);
+    if (st.dead) return flatten();
+    if (R.kill && p < st.peak - R.kill) { st.dead = true; if (S === LIVE) setStatus('Kill switch hit: your bot has stopped trading. Restart it to go again.', true); return flatten(); }
+    if (!a.pos) st.open = p;
+    const posP = p - st.open;
+    if (a.pos && ((R.stop && posP < -R.stop) || (R.take && posP > R.take))) { st.flat = true; st.cool = R.cool; }
+    if (st.flat) { if (a.pos) return flatten(); st.flat = false; }
+    if (st.cool > 0) { st.cool--; cancelAll('you'); return; }
+    if (R.vmax && realVol() > R.vmax) { cancelAll('you'); return; }
+    try { F.f(api(a), F.s); }
+    catch (e) { S.fn = null; if (S === LIVE) setStatus('Error at step ' + S.t + ': ' + e.message, true); }
+  },
+};
+function api(a) {
+  const clampQ = (side, n) => { n = Math.min(50, Math.max(0, Math.floor(+n || 0))); return side === 'buy' ? Math.min(n, LIMIT - a.pos) : Math.min(n, LIMIT + a.pos); };
+  return {
+    t: S.t, mem: S.mem, prices: S.pd,
+    get bid() { const b = bb(); return b ? b / 100 : null; }, get ask() { const k = ba(); return k ? k / 100 : null; },
+    get mid() { return mid() / 100; }, get last() { return S.last / 100; },
+    get spread() { return bb() && ba() ? (ba() - bb()) / 100 : 0; },
+    get position() { return a.pos; }, get pnl() { return pnl(a); },
+    get vol() { return realVol() / 100; }, get imb() { return imbalance(); },
+    avg(n) { return S.pd.length ? sumLast(S.pd, n) / Math.min(S.pd.length, Math.max(1, n)) : S.last / 100; },
+    std(n) { const k = Math.min(S.pd.length, n); if (k < 2) return 0; const mu = sumLast(S.pd, k) / k; let s = 0; for (let i = S.pd.length - k; i < S.pd.length; i++) s += (S.pd[i] - mu) ** 2; return Math.sqrt(s / k); },
+    high(n) { return hiLo(n, Math.max); }, low(n) { return hiLo(n, Math.min); },
+    flow(n) { return sumLast(S.fl, n); },
+    buy(n, p) { submit('you', 'buy', clampQ('buy', n), p == null ? null : p * 100); },
+    sell(n, p) { submit('you', 'sell', clampQ('sell', n), p == null ? null : p * 100); },
+    cancelAll() { cancelAll('you'); },
+  };
+}
+
+function step() {
+  S.t++; S.cf = 0;
+  S.V += gauss() * P.vol;
+  if (P.news && rnd() < 1 / 3000) news((rnd() < 0.5 ? -1 : 1) * (0.003 + rnd() * 0.007));
+  const ids = AG.filter(a => on[a.id]).map(a => a.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  ids.forEach(id => BOT[id]());
+  S.f += (S.last - S.f) * 0.1; S.s += (S.last - S.s) * 0.015; S.slow += (S.last - S.slow) * 0.005; S.ema += (S.last - S.ema) * 0.1;
+  S.pd.push(S.last / 100); if (S.pd.length > 500) S.pd.shift();
+  S.fl.push(S.cf); if (S.fl.length > 500) S.fl.shift();
+  S.hist.push({ t: S.t, b: bb(), a: ba(), l: S.last, v: S.V }); if (S.hist.length > WIN) S.hist.shift();
+  if (S === LIVE) {
+    if (S.t % 4 === 0) { S.pl.push({ t: S.t, p: AG.map(a => pnl(S.A[a.id])) }); if (S.pl.length > 500) S.pl.shift(); }
+    if (S.marks.length && S.marks[0].t < S.t - WIN) S.marks = S.marks.filter(x => x.t >= S.t - WIN);
+  } else if (S.marks.length > 50) S.marks.length = 0;
+}
+
+/* ---------- strategies for your bot ---------- */
+const SIZE = ['size', 'Shares per order', 1, 50, 10, ''], MAX = d => ['max', 'Most shares to hold', 20, 500, d, ''];
+const toward = 'if (m.position < target) m.buy(Math.min(s.size, target - m.position));\n  if (m.position > target) m.sell(Math.min(s.size, m.position - target));';
+const STRATS = [
+  { id: 'mm', g: 'Market making', name: 'Market maker', say: 'Always offers to buy a bit below the price and sell a bit above. Earns the gap, but gets caught when the price jumps.',
+    k: [['gap', 'Gap from the middle price', 1, 20, 4, '¢'], ['lean', 'Price shading per 100 shares held', 0, 15, 5, '¢'], ['jumpy', 'Widen the gap when the price moves fast', 0, 1, 1, 'switch'], SIZE, MAX(400)],
+    f: function onTick(m, s) {
+      m.cancelAll();                                        // pull last step's quotes
+      const jump = s.jumpy ? Math.abs(m.last - m.avg(20)) * 0.5 : 0;
+      const edge = s.gap / 100 + jump;                      // distance from the middle, $
+      const lean = m.position / 100 * s.lean / 100;         // holding stock? shade prices to unload it
+      if (m.position < s.max) m.buy(s.size, m.mid - edge - lean);
+      if (m.position > -s.max) m.sell(s.size, m.mid + edge - lean);
+    } },
+  { id: 'smm', g: 'Market making', name: 'Smart market maker', say: 'A market maker that tilts its prices toward whoever is pushing (order book and recent buying), and steps aside when the market gets wild.',
+    k: [['gap', 'Gap from its fair price', 1, 20, 4, '¢'], ['skew', 'How hard to tilt toward the pressure', 0, 10, 3, '¢'], ['pull', 'Step aside above this volatility (¢ a step)', 0.5, 5, 2, '', 0.1], SIZE, MAX(300)],
+    f: function onTick(m, s) {
+      m.cancelAll();
+      if (m.vol * 100 > s.pull) return;                     // too wild: don't quote
+      const pressure = m.imb * 0.5 + Math.tanh(m.flow(20) / 50) * 0.5;   // -1 sellers ... +1 buyers
+      const fair = m.mid + pressure * s.skew / 100 - m.position * 0.0005;
+      if (m.position < s.max) m.buy(s.size, fair - s.gap / 100);
+      if (m.position > -s.max) m.sell(s.size, fair + s.gap / 100);
+    } },
+  { id: 'pj', g: 'Market making', name: 'Penny jumper', say: 'Puts its orders one cent in front of the best bid and ask, so it trades first. Works while the spread is wide.',
+    k: [['minspread', 'Only jump when the spread is at least', 2, 12, 3, '¢'], SIZE, MAX(100)],
+    f: function onTick(m, s) {
+      m.cancelAll();
+      if (m.bid == null || m.ask == null) return;
+      if (Math.abs(m.position) >= s.max) {                  // too much stock: dump some
+        if (m.position > 0) m.sell(s.size); else m.buy(s.size);
+        return;
+      }
+      if (m.spread * 100 >= s.minspread) {                  // room to step in front?
+        m.buy(s.size, m.bid + 0.01);
+        m.sell(s.size, m.ask - 0.01);
+      }
+    } },
+  { id: 'grid', g: 'Market making', name: 'Grid trader', say: 'Lays a ladder of buy orders below the average price and sell orders above it, and lets the market bounce through them.',
+    k: [['spacing', 'Gap between rungs', 2, 30, 8, '¢'], ['levels', 'Rungs each side', 1, 6, 3, ''], SIZE, MAX(300)],
+    f: function onTick(m, s) {
+      if (m.t % 10) return;                                 // rebuild the ladder every 10 steps
+      m.cancelAll();
+      const centre = m.avg(300);
+      for (let i = 1; i <= s.levels; i++) {
+        if (m.position < s.max) m.buy(s.size, centre - i * s.spacing / 100);
+        if (m.position > -s.max) m.sell(s.size, centre + i * s.spacing / 100);
+      }
+    } },
+  { id: 'tr', g: 'Trend & momentum', name: 'Trend follower', say: 'Holds shares while the short-term average is above the long-term one, and is short while it is below.',
+    k: [['fast', 'Short-term average (trades)', 5, 100, 20, ''], ['slow', 'Long-term average (trades)', 50, 450, 200, ''], SIZE, MAX(200)],
+    f: function onTick(m, s) {
+      if (m.t < s.slow) return;
+      const target = m.avg(s.fast) > m.avg(s.slow) ? s.max : -s.max;
+      if (m.position < target) m.buy(Math.min(s.size, target - m.position));
+      if (m.position > target) m.sell(Math.min(s.size, m.position - target));
+    } },
+  { id: 'bo', g: 'Trend & momentum', name: 'Breakout', say: 'Buys when the price breaks above its recent high, sells short when it breaks below its recent low.',
+    k: [['look', 'Recent range (trades)', 20, 450, 150, ''], SIZE, MAX(200)],
+    f: function onTick(m, s) {
+      if (m.t < s.look) return;
+      if (m.last > m.high(s.look)) m.mem.dir = 1;           // broke out upward
+      if (m.last < m.low(s.look)) m.mem.dir = -1;           // broke down
+      const target = (m.mem.dir || 0) * s.max;
+      if (m.position < target) m.buy(Math.min(s.size, target - m.position));
+      if (m.position > target) m.sell(Math.min(s.size, m.position - target));
+    } },
+  { id: 'ff', g: 'Trend & momentum', name: 'Order-flow follower', say: 'Watches who is buying and selling at market. When one side keeps hitting, follow it: big money often moves in slices.',
+    k: [['window', 'Look back (steps)', 10, 300, 100, ''], ['thresh', 'Net shares before acting', 10, 300, 60, ''], SIZE, MAX(200)],
+    f: function onTick(m, s) {
+      const net = m.flow(s.window);                         // shares bought minus sold at market
+      const target = net > s.thresh ? s.max : net < -s.thresh ? -s.max : 0;
+      if (m.position < target) m.buy(Math.min(s.size, target - m.position));
+      if (m.position > target) m.sell(Math.min(s.size, m.position - target));
+    } },
+  { id: 'ib', g: 'Trend & momentum', name: 'Book imbalance', say: 'Reads the order book: if far more shares are waiting to buy than to sell, the price usually ticks up next. Watch out for the spoofer.',
+    k: [['thresh', 'Tilt needed before acting', 5, 80, 30, '%'], SIZE, MAX(100)],
+    f: function onTick(m, s) {
+      const tilt = m.imb * 100;                             // % more buyers than sellers near the price
+      const target = tilt > s.thresh ? s.max : tilt < -s.thresh ? -s.max : 0;
+      if (m.position < target) m.buy(Math.min(s.size, target - m.position));
+      if (m.position > target) m.sell(Math.min(s.size, m.position - target));
+    } },
+  { id: 'bh', g: 'Mean reversion', name: 'Bargain hunter', say: 'Waits in the book to buy when the price has dropped below its average, and to sell when it has spiked above.',
+    k: [['trig', 'How far from average before acting', 2, 50, 10, '¢'], ['look', 'Average over (trades)', 50, 450, 300, ''], SIZE, MAX(300)],
+    f: function onTick(m, s) {
+      m.cancelAll();
+      const gap = m.last - m.avg(s.look);                   // how far from normal?
+      if (gap < -s.trig / 100 && m.position < s.max) m.buy(s.size, m.bid);
+      if (gap > s.trig / 100 && m.position > -s.max) m.sell(s.size, m.ask);
+    } },
+  { id: 'bands', g: 'Mean reversion', name: 'Volatility bands', say: 'Like the bargain hunter, but measures "too far" in units of normal wobble, so it adapts to calm and wild markets. Takes profit back at the average.',
+    k: [['look', 'Average over (trades)', 30, 450, 200, ''], ['k', 'Bands width (wobbles)', 0.5, 4, 2, '', 0.1], SIZE, MAX(300)],
+    f: function onTick(m, s) {
+      m.cancelAll();
+      const avg = m.avg(s.look), wob = m.std(s.look);
+      if (m.last < avg - s.k * wob && m.position < s.max) m.buy(s.size, m.bid);
+      if (m.last > avg + s.k * wob && m.position > -s.max) m.sell(s.size, m.ask);
+      if (Math.abs(m.last - avg) < wob * 0.2) {             // back to normal: bank it
+        if (m.position > 0) m.sell(Math.min(s.size, m.position), m.ask);
+        if (m.position < 0) m.buy(Math.min(s.size, -m.position), m.bid);
+      }
+    } },
+  { id: 'dip', g: 'Mean reversion', name: 'Crash buyer', say: 'Buys into sudden falls (panics, stop-loss cascades) and sells once the price has recovered to its average.',
+    k: [['drop', 'Fall that counts as a crash', 5, 100, 30, '¢'], ['window', 'Within (trades)', 10, 300, 60, ''], SIZE, MAX(300)],
+    f: function onTick(m, s) {
+      const fall = m.high(s.window) - m.last;               // how far it just dropped
+      if (fall > s.drop / 100 && m.position < s.max) m.buy(s.size);
+      else if (m.position > 0 && m.last >= m.avg(300)) m.sell(Math.min(s.size, m.position));
+    } },
+  { id: 'tw', g: 'Long-term', name: 'Patient buyer', say: 'Buys a big position evenly over time instead of all at once, like the pension fund does. Then holds.',
+    k: [['total', 'Shares to buy in total', 50, 500, 400, ''], ['over', 'Spread over (steps)', 100, 4000, 1500, '']],
+    f: function onTick(m, s) {
+      if (m.mem.start == null) m.mem.start = m.t;
+      const due = Math.min(s.total, Math.floor(s.total * (m.t - m.mem.start + 1) / s.over));
+      if (m.position < due) m.buy(Math.min(50, due - m.position));
+    } },
+  { id: 'bhd', g: 'Long-term', name: 'Buy and hold', say: 'Buys once and never sells. The benchmark every strategy has to beat.',
+    k: [MAX(300), SIZE],
+    f: function onTick(m, s) {
+      if (m.position < s.max) m.buy(Math.min(s.size, s.max - m.position));
+    } },
+  { id: 'none', g: 'Long-term', name: 'Sit out', say: 'Does nothing. A profit of exactly zero, to compare against.', k: [],
+    f: function onTick(m, s) {
+    } },
+];
+const RISK = [['stop', 'Stop-loss: close a position that has lost', 0, 300, 0, '$'], ['take', 'Take profit: close a position that has made', 0, 300, 0, '$'],
+  ['kill', 'Kill switch: stop for good after a drop of', 0, 1000, 0, '$'], ['vmax', 'Sit out when volatility is above (¢ a step)', 0, 5, 0, '', 0.1],
+  ['cool', 'After a stop or take profit, wait (steps)', 0, 500, 50, '']];
+const SBY = Object.fromEntries(STRATS.map(x => [x.id, x]));
+const V = Object.fromEntries(STRATS.map(x => [x.id, Object.fromEntries(x.k.map(k => [k[0], k[4]]))]));
+const RV = Object.fromEntries(RISK.map(k => [k[0], k[4]]));
+let style = 'mm', mode = 'builder', canEval = true;
+try { new Function('return 1')(); } catch (e) { canEval = false; }
+const codeEl = $('#code');
+function setStatus(msg, bad) { const s = $('#status'); s.textContent = msg; s.className = bad ? 'neg' : 'pos'; }
+const riskTxt = () => RISK.filter(k => RV[k[0]] && k[0] !== 'cool').map(k => k[1].split(':')[0] + ' ' + (k[5] === '$' ? '$' : '') + RV[k[0]]).join(', ') || 'none';
+const makeFn = (id, v, r) => ({ f: SBY[id].f, s: { ...v }, risk: { ...r } });
+function build() {
+  mode = 'builder'; LIVE.fn = makeFn(style, V[style], RV); LIVE.mem = {};
+  codeEl.value = `// Your settings\nconst s = ${JSON.stringify(V[style])};\n// Risk rules wrapped around it: ${riskTxt()}\n\n${SBY[style].f.toString().replace(/^ {4}/gm, '')}`;
+  setStatus('Running: ' + SBY[style].name + (riskTxt() !== 'none' ? ' with risk rules' : ''));
+}
+function compile() {
+  if (mode === 'builder' || !canEval) return build();
+  try {
+    const r = new Function(codeEl.value + '\n;return [typeof onTick === "function" ? onTick : null, typeof s === "object" ? s : {}];')();
+    if (!r[0]) throw new Error('define a function called onTick(m, s)');
+    LIVE.fn = { f: r[0], s: r[1], risk: { ...RV } }; LIVE.mem = {}; setStatus('Running your own code');
+  } catch (e) { LIVE.fn = null; setStatus('Code error: ' + e.message, true); }
+}
+const fmtK = (k, v) => k[5] === '$' ? (v ? '$' + v : 'off') : (k[0] === 'vmax' && !v) ? 'off' : v + k[5];
+function knobHTML(list, vals, grp) {
+  return list.map(k => k[5] === 'switch'
+    ? `<label class="knob sw2"><input type="checkbox" data-g="${grp}" data-k="${k[0]}" ${vals[k[0]] ? 'checked' : ''}> ${k[1]}</label>`
+    : `<label class="knob"><span>${k[1]}</span><b id="kv-${grp}-${k[0]}">${fmtK(k, vals[k[0]])}</b><input type="range" data-g="${grp}" data-k="${k[0]}" min="${k[2]}" max="${k[3]}" step="${k[6] || 1}" value="${vals[k[0]]}"></label>`).join('');
+}
+function drawBuilder() {
+  const groups = [...new Set(STRATS.map(x => x.g))];
+  $('#styles').innerHTML = groups.map(g => `<div class="grp"><span>${g}</span><div class="seg">${STRATS.filter(x => x.g === g).map(x => `<button data-st="${x.id}" aria-pressed="${x.id === style}">${x.name}</button>`).join('')}</div></div>`).join('');
+  $('#say').textContent = SBY[style].say;
+  $('#knobs').innerHTML = knobHTML(SBY[style].k, V[style], 's') || '<p class="note">No settings.</p>';
+  $('#risk').innerHTML = knobHTML(RISK, RV, 'r');
+  $('#optK').innerHTML = SBY[style].k.filter(k => k[5] !== 'switch').map(k => `<option value="${k[0]}">${k[1]}</option>`).join('') || '<option value="">(nothing to tune)</option>';
+}
+function pick(id) { style = id; drawBuilder(); build(); }
+$('#styles').addEventListener('click', e => { const st = e.target.dataset.st; if (st) pick(st); });
+function onKnob(e) {
+  const k = e.target.dataset.k, g = e.target.dataset.g; if (!k) return;
+  const vals = g === 's' ? V[style] : RV, def = (g === 's' ? SBY[style].k : RISK).find(x => x[0] === k);
+  vals[k] = e.target.type === 'checkbox' ? (e.target.checked ? 1 : 0) : +e.target.value;
+  const el = $(`#kv-${g}-${k}`); if (el) el.textContent = fmtK(def, vals[k]);
+  if (g === 'r' && mode === 'code' && LIVE.fn) { LIVE.fn.risk = { ...RV }; return; }
+  build();
+}
+$('#knobs').addEventListener('input', onKnob); $('#risk').addEventListener('input', onKnob);
+function restartBot() { const a = LIVE.A.you, sv = S; S = LIVE; cancelAll('you'); S = sv; a.pos = 0; a.cash = 0; a.vol = 0; LIVE.marks = []; LIVE.R = { open: 0, peak: 0, cool: 0, dead: false, flat: false }; LIVE.mem = {}; LIVE.pl.forEach(r => r.p[0] = 0); }
+$('#fresh').onclick = () => { restartBot(); setStatus('Restarted from zero: ' + (mode === 'builder' ? SBY[style].name : 'your own code')); };
+if (!canEval) { codeEl.readOnly = true; $('#run').hidden = true; }
+$('#run').onclick = () => { mode = 'code'; compile(); };
+
+/* ---------- live advice ---------- */
+let advPick = null;
+function advise() {
+  const v = realVol(), h = S.hist, n = h.length; if (n < 320) return;
+  const now = hmid(h[n - 1]), then = hmid(h[n - 301]), move = now - then, z = move / (v * Math.sqrt(300) + 1e-9);
+  let sp = 0, c = 0; for (let i = n - 50; i < n; i++) if (h[i].a && h[i].b) { sp += h[i].a - h[i].b; c++; } sp = c ? sp / c : 0;
+  const im = imbalance(), fl = sumLast(S.fl, 200), fall = hiLo(60, Math.max) * 100 - S.last;
+  const vLab = v < 0.7 ? 'Calm' : v < 1.6 ? 'Normal' : 'Wild';
+  const tLab = z > 1.5 ? 'Rising strongly' : z > 0.7 ? 'Drifting up' : z < -1.5 ? 'Falling strongly' : z < -0.7 ? 'Drifting down' : 'Sideways';
+  const chips = [['Volatility', vLab, v.toFixed(1) + '¢ a step'], ['Direction', tLab, (move >= 0 ? '+' : '−') + Math.abs(move).toFixed(0) + '¢ in 300 steps'],
+    ['Spread', sp.toFixed(1) + '¢', sp > 6 ? 'wide' : sp < 3 ? 'tight' : 'normal'],
+    ['Order book', im > 0.15 ? 'Buyers heavier' : im < -0.15 ? 'Sellers heavier' : 'Balanced', Math.round(Math.abs(im) * 100) + '% tilt'],
+    ['Market orders', fl > 150 ? 'Steady buying' : fl < -150 ? 'Steady selling' : 'Two-way', (fl >= 0 ? '+' : '−') + Math.abs(fl) + ' shares net, 200 steps']];
+  $('#chips').innerHTML = chips.map(x => `<div class="chip"><span>${x[0]}</span><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
+  const tips = [];
+  if (fall > Math.max(25, v * 25)) tips.push(['dip', `The price just fell ${fall.toFixed(0)}¢ in 60 steps, faster than normal wobble. That's usually panic or a stop-loss cascade. Crash buyers step in here, with a stop-loss in case it keeps falling.`]);
+  if (v >= 1.6) tips.push(['smm', `Prices are jumping about ${v.toFixed(1)}¢ a step. Plain market makers get picked off in conditions like this. Widen your gap to ${Math.ceil(v * 4)}¢ or more, use the smart market maker (it steps aside), or add a stop-loss.`]);
+  if (Math.abs(fl) > 150) tips.push(['ff', `Someone keeps ${fl > 0 ? 'buying' : 'selling'} at market (${Math.abs(fl)} more shares ${fl > 0 ? 'bought than sold' : 'sold than bought'} in 200 steps). Often a big fund working an order. Order-flow followers ride this until it stops.`]);
+  if (Math.abs(z) > 1.5) tips.push([Math.abs(fl) > 100 ? 'ff' : 'tr', `The price has moved ${Math.abs(move).toFixed(0)}¢ in 300 steps, more than random wobble would explain. Trend and breakout strategies earn in runs like this; bargain hunters get run over.`]);
+  if (sp > 6) tips.push(['pj', `The spread is wide (${sp.toFixed(1)}¢). Quoting inside it is the easiest money in the market until someone else notices. Try the penny jumper or a tight market maker.`]);
+  if (v < 1.6 && Math.abs(z) < 0.7 && !tips.length) tips.push(['mm', `Quiet, sideways market. This is when market making and grid trading pay best: a tight gap (${Math.max(2, Math.round(v * 3))}–${Math.max(4, Math.round(v * 5))}¢) catches the most trades.`]);
+  if (!tips.length) tips.push([v < 1.6 ? 'bands' : 'smm', 'Nothing unusual right now. Volatility bands adapt to whatever comes next; the smart market maker earns the spread while it lasts.']);
+  const a = S.A.you, pl = S.pl, k = Math.max(0, pl.length - 250), d1000 = pl.length ? pl[pl.length - 1].p[0] - pl[k].p[0] : 0;
+  if (Math.abs(a.pos) > 250) tips.push([null, `You hold ${Math.abs(a.pos)} shares ${a.pos < 0 ? 'short' : ''}. A 2% news shock would move your profit by about $${Math.round(Math.abs(a.pos) * S.last / 100 * 0.02)}.${RV.stop ? '' : ' You have no stop-loss.'}`]);
+  if (S.fn && pl.length > 250) tips.push([null, d1000 < -20 ? `Your bot has lost $${Math.abs(d1000).toFixed(0)} over the last 1,000 steps while the market was ${vLab.toLowerCase()} and ${tLab.toLowerCase()}. Check whether your style suits these conditions.` : d1000 > 20 ? `Your bot made $${d1000.toFixed(0)} over the last 1,000 steps. Before trusting it, run Test my bot: one stretch of good luck proves very little.` : `Your bot is roughly flat over the last 1,000 steps.`]);
+  $('#adv').innerHTML = tips.slice(0, 4).map(t => `<li>${esc(t[1])}</li>`).join('');
+  advPick = tips[0][0];
+  const b = $('#takeAdv'); b.hidden = !advPick || advPick === style || mode === 'code';
+  if (advPick) b.textContent = 'Switch my bot to ' + SBY[advPick].name;
+}
+$('#takeAdv').onclick = () => { if (advPick) pick(advPick); };
+
+/* ---------- backtest lab ---------- */
+let busy = false;
+function runBatch(jobs, steps, done) {
+  busy = true; $('#prog').hidden = false; document.querySelectorAll('#btTest,#btAll,#btOpt').forEach(b => b.disabled = true);
+  const res = []; let i = 0, cur = null;
+  const tick = () => {
+    const t0 = performance.now(), keepS = S, keepSeed = seed;
+    try {
+      while (performance.now() - t0 < 25) {
+        if (!cur) {
+          if (i >= jobs.length) { S = keepS; seed = keepSeed; finish(); return done(res); }
+          S = fresh(jobs[i].seed); for (let w = 0; w < 300; w++) step();
+          S.fn = jobs[i].fn; S.t0 = S.t; S.pk = 0; S.dd = 0; cur = { S, seed };
+        }
+        S = cur.S; seed = cur.seed;
+        for (let k = 0; k < 250 && S.t - S.t0 < steps; k++) {
+          step();
+          if (S.t % 25 === 0) { const p = pnl(S.A.you); S.pk = Math.max(S.pk, p); S.dd = Math.max(S.dd, S.pk - p); }
+        }
+        cur.seed = seed;
+        if (S.t - S.t0 >= steps) { res.push({ ...jobs[i], pnl: pnl(S.A.you), dd: S.dd, vol: S.A.you.vol }); i++; cur = null; }
+      }
+    } finally { S = keepS; seed = keepSeed; }
+    $('#progBar').style.width = (100 * (i + (cur ? (cur.S.t - cur.S.t0) / steps : 0)) / jobs.length).toFixed(1) + '%';
+    setTimeout(tick, 0);
+  };
+  const finish = () => { busy = false; $('#prog').hidden = true; document.querySelectorAll('#btTest,#btAll,#btOpt').forEach(b => b.disabled = false); };
+  tick();
+}
+const stats = r => { const x = r.map(q => q.pnl), n = x.length, mu = x.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(x.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, n - 1));
+  return { n, mu, sd, t: sd ? mu / sd * Math.sqrt(n) : 0, win: x.filter(v => v > 0).length / n, worst: Math.min(...x), best: Math.max(...x), dd: r.reduce((a, q) => a + q.dd, 0) / n, vol: r.reduce((a, q) => a + q.vol, 0) / n }; };
+const money = v => (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
+const cls = v => v > 0.5 ? 'pos' : v < -0.5 ? 'neg' : '';
+function verdict(st) {
+  if (st.t >= 2.5 && st.mu > 0) return ['pos', 'Looks like a real edge', 'It made money in most markets, by more than luck would usually give.'];
+  if (st.t >= 1.5 && st.mu > 0) return ['', 'Promising, not proven', 'Probably positive, but test on more markets before trusting it.'];
+  if (st.t <= -2) return ['neg', 'Reliably loses', 'It lost in most markets. The other bots are taking its money.'];
+  return ['', 'Can\'t tell from luck', 'The wins and losses are about what random trading would give.'];
+}
+function strip(r) {
+  const x = r.map(q => q.pnl), lo = Math.min(0, ...x), hi = Math.max(0, ...x), span = hi - lo || 1, X = v => 4 + (v - lo) / span * 92;
+  return `<div class="strip"><i class="zero" style="left:${X(0)}%"></i>${x.map(v => `<b class="${v >= 0 ? 'up' : 'dn'}" style="left:${X(v)}%"></b>`).join('')}<span style="left:0">${money(lo)}</span><span style="right:0">${money(hi)}</span></div>`;
+}
+const curJob = (sd) => ({ seed: sd, fn: mode === 'code' && LIVE.fn ? { ...LIVE.fn, risk: { ...RV } } : makeFn(style, V[style], RV) });
+$('#btTest').onclick = () => {
+  if (busy) return; const N = +$('#btN').value, steps = +$('#btSteps').value;
+  runBatch(Array.from({ length: N }, (_, i) => curJob(1000 + i)), steps, r => {
+    const st = stats(r), vd = verdict(st), name = mode === 'code' ? 'Your own code' : SBY[style].name;
+    $('#btOut').innerHTML = `<p class="vd ${vd[0]}"><b>${vd[1]}.</b> ${vd[2]}</p>
+      <p class="note" style="margin:0 0 8px">${esc(name)}${riskTxt() !== 'none' ? ' + ' + esc(riskTxt()) : ''} · ${N} markets × ${steps.toLocaleString()} steps</p>
+      <div class="tiles"><div><b class="${cls(st.mu)}">${money(st.mu)}</b><span>Average profit per market</span></div><div><b>${Math.round(st.win * 100)}%</b><span>Markets it made money in</span></div>
+      <div><b>${st.t.toFixed(1)}</b><span>Skill score (t-stat): 2+ is unlikely to be luck</span></div><div><b class="neg">${money(st.worst)}</b><span>Worst market</span></div>
+      <div><b>${money(st.dd)}</b><span>Average biggest drop from a peak</span></div><div><b>${Math.round(st.vol).toLocaleString()}</b><span>Shares traded per market</span></div></div>
+      <p class="note">Each dot is one market's final profit:</p>${strip(r)}`;
+  });
+};
+$('#btAll').onclick = () => {
+  if (busy) return; const N = 8, steps = 3000, jobs = [];
+  STRATS.forEach(x => { for (let i = 0; i < N; i++) jobs.push({ seed: 2000 + i, id: x.id, fn: makeFn(x.id, V[x.id], {}) }); });
+  runBatch(jobs, steps, r => {
+    const rows = STRATS.map(x => ({ x, st: stats(r.filter(q => q.id === x.id)) })).sort((a, b) => b.st.mu - a.st.mu);
+    const mx = Math.max(1, ...rows.map(q => Math.abs(q.st.mu)));
+    $('#btOut').innerHTML = `<p class="vd"><b>${esc(rows[0].x.name)} did best in this market.</b> Same ${N} markets for every strategy, ${steps.toLocaleString()} steps each, with each strategy's current settings and no risk rules.</p>
+      <div class="cmp">${rows.map(q => `<div class="cr"><button class="lk" data-use="${q.x.id}">${esc(q.x.name)}</button><div class="cb"><i class="${q.st.mu >= 0 ? 'up' : 'dn'}" style="width:${Math.abs(q.st.mu) / mx * 100}%"></i></div><b class="${cls(q.st.mu)}">${money(q.st.mu)}</b><span>${Math.round(q.st.win * 100)}% · t ${q.st.t.toFixed(1)}</span></div>`).join('')}</div>
+      <p class="note">Bar = average profit per market. Then % of markets profitable and skill score. Click a name to use it. With 14 strategies, the top one will look good partly by luck: a skill score under about 2.3 isn't convincing.</p>`;
+  });
+};
+$('#btOut').addEventListener('click', e => { const id = e.target.dataset.use; if (id) pick(id); const v = e.target.dataset.set; if (v != null) { V[style][e.target.dataset.k] = +v; drawBuilder(); build(); } });
+$('#btOpt').onclick = () => {
+  if (busy) return; const kid = $('#optK').value; if (!kid) return;
+  const def = SBY[style].k.find(k => k[0] === kid), stp = def[6] || 1, vals = [];
+  for (let i = 0; i < 7; i++) { const v = Math.round((def[2] + (def[3] - def[2]) * i / 6) / stp) * stp; vals.push(+v.toFixed(2)); }
+  const N = 8, steps = 3000, jobs = [];
+  [...new Set(vals)].forEach(v => { for (let i = 0; i < N; i++) jobs.push({ seed: 3000 + i, v, fn: makeFn(style, { ...V[style], [kid]: v }, RV) }); });
+  runBatch(jobs, steps, r => {
+    const rows = [...new Set(vals)].map(v => ({ v, st: stats(r.filter(q => q.v === v)) })), best = rows.reduce((a, b) => b.st.mu > a.st.mu ? b : a);
+    const vjobs = Array.from({ length: N }, (_, i) => ({ seed: 9000 + i, fn: makeFn(style, { ...V[style], [kid]: best.v }, RV) }));
+    runBatch(vjobs, steps, r2 => {
+      const st2 = stats(r2), mx = Math.max(1, ...rows.map(q => Math.abs(q.st.mu)));
+      $('#btOut').innerHTML = `<p class="vd"><b>Best ${esc(def[1].toLowerCase())}: ${best.v}${def[5]}</b> made ${money(best.st.mu)} a market in testing. <b>On ${N} brand-new markets it made <span class="${cls(st2.mu)}">${money(st2.mu)}</span>.</b></p>
+        <div class="cmp">${rows.map(q => `<div class="cr"><button class="lk" data-set="${q.v}" data-k="${kid}">${q.v}${def[5]}</button><div class="cb"><i class="${q.st.mu >= 0 ? 'up' : 'dn'}" style="width:${Math.abs(q.st.mu) / mx * 100}%"></i></div><b class="${cls(q.st.mu)}">${money(q.st.mu)}</b><span>${Math.round(q.st.win * 100)}% · t ${q.st.t.toFixed(1)}</span></div>`).join('')}</div>
+        <p class="note">${best.st.mu <= 0 ? 'No value of this setting made money here. Try another setting, another strategy, or change the market (untick some bots).' : st2.mu < best.st.mu * 0.5 ? 'It did much worse on new markets. That is overfitting: picking the setting that got lucky on the test markets. Real quants always check on data the tuning never saw.' : 'It held up on new markets, which is a good sign the setting genuinely suits this market rather than getting lucky.'} Click a value to use it.</p>`;
+    });
+  });
+};
+
+/* ---------- drawing ---------- */
+let C = {};
+function pal() { document.querySelectorAll('#probe i').forEach(i => C[i.dataset.k] = getComputedStyle(i).color); }
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * d) || cv.height !== Math.round(r.height * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height];
+}
+function nice(lo, hi, n) {
+  const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 2.5, 5, 10].map(v => v * p).find(v => v >= raw);
+  const out = []; for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) out.push(v); return out;
+}
+function label(x, t, X, Y, col, align) {
+  x.font = '13px Literata, Georgia, serif'; x.textAlign = align || 'left'; x.textBaseline = 'middle';
+  x.lineWidth = 4; x.strokeStyle = C.bg; x.strokeText(t, X, Y); x.fillStyle = col; x.fillText(t, X, Y);
+}
+function drawPx() {
+  const [x, W, H] = sizeCanvas($('#pxC')); x.clearRect(0, 0, W, H);
+  const h = S.hist; if (h.length < 2) return;
+  const L = 6, R = 62, T = 10, B = 26, pw = W - L - R, ph = H - T - B;
+  let lo = Infinity, hi = -Infinity;
+  for (const d of h) for (const v of [d.b, d.a, d.l, d.v]) if (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const pad = Math.max(5, (hi - lo) * 0.08); lo -= pad; hi += pad;
+  const t0 = S.t - WIN + 1, X = t => L + (t - t0) / (WIN - 1) * pw, Y = v => T + (hi - v) / (hi - lo) * ph;
+  x.lineWidth = 1; x.strokeStyle = C.rule;
+  for (const v of nice(lo / 100, hi / 100, 5)) { const y = Y(v * 100); x.beginPath(); x.moveTo(L, y); x.lineTo(L + pw, y); x.stroke(); label(x, '$' + v.toFixed(2), W - 4, y, C.mute, 'right'); }
+  for (const tt of nice(t0, S.t, W < 520 ? 3 : 6)) label(x, 'step ' + Math.round(tt).toLocaleString(), X(tt), H - 10, C.mute, 'center');
+  const line = (k, col, w, dash) => { x.beginPath(); x.setLineDash(dash || []); x.lineWidth = w; x.strokeStyle = col; let st = false;
+    for (const d of h) { if (!d[k]) { st = false; continue; } const px = X(d.t), py = Y(d[k]); st ? x.lineTo(px, py) : x.moveTo(px, py); st = true; } x.stroke(); x.setLineDash([]); };
+  line('v', C.mute, 1.5, [5, 4]); line('b', C.bid, 1.2); line('a', C.ask, 1.2); line('l', C.ink, 2);
+  for (const m of S.marks) { if (m.t < t0) continue; const px = X(m.t), py = Y(m.px), s = 5;
+    x.fillStyle = m.buy ? C.bid : C.ask; x.beginPath();
+    if (m.buy) { x.moveTo(px, py + 3); x.lineTo(px - s, py + 3 + s * 1.6); x.lineTo(px + s, py + 3 + s * 1.6); }
+    else { x.moveTo(px, py - 3); x.lineTo(px - s, py - 3 - s * 1.6); x.lineTo(px + s, py - 3 - s * 1.6); }
+    x.fill(); }
+  const e = h[h.length - 1];
+  label(x, 'true $' + (e.v / 100).toFixed(2), L + pw - 4, Y(e.v) + (e.v > e.l ? -12 : 12), C.mute, 'right');
+}
+function drawPl() {
+  const [x, W, H] = sizeCanvas($('#plC')); x.clearRect(0, 0, W, H);
+  const d = S.pl; if (d.length < 2) return;
+  const L = 52, R = 96, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
+  const vis = AG.map((a, i) => i).filter(i => on[AG[i].id] || S.A[AG[i].id].vol);
+  let lo = 0, hi = 0; for (const r of d) for (const i of vis) { lo = Math.min(lo, r.p[i]); hi = Math.max(hi, r.p[i]); }
+  if (hi - lo < 20) { hi += 10; lo -= 10; }
+  const t0 = d[0].t, t1 = d[d.length - 1].t, X = t => L + (t - t0) / Math.max(1, t1 - t0) * pw, Y = v => T + (hi - v) / (hi - lo) * ph;
+  for (const v of nice(lo, hi, 4)) { const y = Y(v); x.lineWidth = 1; x.strokeStyle = v === 0 ? C.mute : C.rule; x.beginPath(); x.moveTo(L, y); x.lineTo(L + pw, y); x.stroke(); label(x, (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString(), L - 6, y, C.mute, 'right'); }
+  const ends = [];
+  for (const i of vis) { const col = C[AG[i].col], you = AG[i].id === 'you';
+    x.beginPath(); x.lineWidth = you ? 2.8 : 1.3; x.strokeStyle = col;
+    d.forEach((r, k) => { const px = X(r.t), py = Y(r.p[i]); k ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+    ends.push({ y: Y(d[d.length - 1].p[i]), t: AG[i].sh, col }); }
+  ends.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 14);
+  const over = ends.length ? ends[ends.length - 1].y - (H - 6) : 0; if (over > 0) ends.forEach(e => e.y -= over);
+  ends.forEach(e => label(x, e.t, L + pw + 6, e.y, e.col));
+}
+function levels(arr) { const out = []; for (const o of arr) { const l = out[out.length - 1]; if (l && l.p === o.price) { l.q += o.qty; l.me ||= o.owner === 'you'; } else { if (out.length === 9) break; out.push({ p: o.price, q: o.qty, me: o.owner === 'you' }); } } return out; }
+function ui() {
+  const A = levels(S.asks), Bd = levels(S.bids), mx = Math.max(1, ...A.map(l => l.q), ...Bd.map(l => l.q));
+  const row = (l, c) => `<div class="lv ${c}"><span class="p">${(l.p / 100).toFixed(2)}</span><span>${l.q}</span><div class="bar${l.me ? ' mine' : ''}" style="width:${Math.max(3, l.q / mx * 100)}%"></div></div>`;
+  const pad = n => '<div class="lv"></div>'.repeat(Math.max(0, 9 - n));
+  $('#asks').innerHTML = pad(A.length) + A.slice().reverse().map(l => row(l, 'a')).join('');
+  $('#bids').innerHTML = Bd.map(l => row(l, 'b')).join('') + pad(Bd.length);
+  const sp = bb() && ba() ? ba() - bb() : null;
+  $('#sprRow').textContent = sp == null ? 'one side of the book is empty' : `spread ${sp}¢ · middle $${(mid() / 100).toFixed(3)}`;
+  $('#fPx').textContent = '$' + (S.last / 100).toFixed(2);
+  $('#fSp').textContent = sp == null ? '–' : sp + '¢';
+  const yp = pnl(S.A.you); $('#fYou').textContent = money(yp); $('#fYou').className = cls(yp);
+  $('#fT').textContent = S.t.toLocaleString();
+  const nm = id => S.A[id].sh;
+  $('#tape').innerHTML = 'Latest trades<br>' + S.tape.map(r => `${(r.px / 100).toFixed(2)} × ${r.q} · ${nm(r.side === 'buy' ? r.taker : r.maker)} bought from ${nm(r.side === 'buy' ? r.maker : r.taker)}`).join('<br>');
+  const rows = AG.map(a => ({ a, s: S.A[a.id], p: pnl(S.A[a.id]) })).sort((u, v) => v.p - u.p);
+  $('#lb').innerHTML = '<div class="row hd"><span></span><span>Bot</span><span class="v">Profit</span><span class="v">Holding</span><span class="v vol">Traded</span></div>' + rows.map(r => `<div class="row${r.a.id === 'you' ? ' me' : ''}"><input type="checkbox" data-id="${r.a.id}" ${on[r.a.id] ? 'checked' : ''} aria-label="Include ${r.a.name}"><div><div class="n"><span class="sw" style="background:var(${r.a.col})"></span>${r.a.name}</div><div class="d">${r.a.desc}</div></div><span class="v ${cls(r.p)}">${money(r.p)}</span><span class="v">${r.s.pos}</span><span class="v vol">${r.s.vol.toLocaleString()}</span></div>`).join('');
+}
+$('#lb').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; on[id] = e.target.checked; if (!on[id]) cancelAll(id); });
+
+/* ---------- loop & controls ---------- */
+let playing = false, started = false, lastUi = 0, lastAdv = 0;
+function frame(now) {
+  if (playing) for (let i = 0; i < P.speed; i++) step();
+  drawPx(); drawPl();
+  if (now - lastUi > 120) { ui(); lastUi = now; }
+  if (now - lastAdv > 800) { advise(); lastAdv = now; }
+  requestAnimationFrame(frame);
+}
+function setPlay(p) { playing = p; if (p) started = true; $('#play').textContent = p ? 'Pause' : started ? 'Play' : 'Start'; $('#startOv').hidden = started; }
+$('#startOv').onclick = () => setPlay(true);
+function boot() { const keep = LIVE && LIVE.fn; S = LIVE = fresh(7); compile(); for (let i = 0; i < 900; i++) step(); }
+$('#play').onclick = () => setPlay(!playing);
+$('#stepB').onclick = () => { setPlay(false); step(); ui(); };
+$('#resetB').onclick = () => { boot(); ui(); advise(); };
+$('#speed').oninput = e => P.speed = +e.target.value;
+$('#volS').oninput = e => P.vol = +e.target.value;
+$('#newsOn').onchange = e => P.news = e.target.checked;
+$('#good').onclick = () => news(0.02);
+$('#bad').onclick = () => news(-0.02);
+$('#panic').onclick = () => S.panic = 25;
+pal();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pal);
+new MutationObserver(pal).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+drawBuilder(); boot(); ui(); advise(); setPlay(playing);
+requestAnimationFrame(frame);
+}
+</script>
